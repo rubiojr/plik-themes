@@ -10,3 +10,9 @@ To install (from withing the docker container shell):
 wget -O - https://raw.githubusercontent.com/rubiojr/plik-themes/refs/heads/main/dist/plik-mocha-night-theme-installer.sh && \
           sh plik-mocha-night-theme-installer.sh
 ```
+
+Theme installers can be extracted with --extract:
+
+```
+bash plik-mocha-night-theme-installer.sh --extract
+```
