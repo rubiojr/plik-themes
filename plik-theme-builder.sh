@@ -112,25 +112,6 @@ Usage: $(basename "$0") [--extract [DIR]]
 EOF
 }
 
-# Decide which script source to read from:
-# - When executed from a file, use $0
-# - When piped via wget|sh or curl|sh, $0 is not a readable file, so
-#   we first dump stdin into a temporary file and use that instead.
-get_script_source() {
-  local script_src
-  if [ -f "$0" ] && [ -r "$0" ]; then
-    script_src="$0"
-  else
-    script_src="$(mktemp)"
-    # Read all of stdin into the temp file so later consumers (awk/tail)
-    # operate on a stable on-disk copy of the script.
-    cat > "$script_src"
-    # Ensure the temporary script copy is removed on exit.
-    trap "rm -f \"$script_src\"" EXIT
-  fi
-  printf '%s\n' "$script_src"
-}
-
 # Extract embedded payload into the given directory (or ./plik-theme)
 extract_only() {
   local out_dir="${1:-./plik-theme}"
@@ -144,14 +125,9 @@ extract_only() {
   # shellcheck disable=SC2064
   trap "rm -rf \"${WORKDIR}\"" RETURN
 
-  # Resolve script source so this works both when executed from a file
-  # and when the installer is piped into the shell.
-  local script_src
-  script_src="$(get_script_source)"
-
   local payload_line
-  payload_line=$(awk '/^__PAYLOAD_BELOW__/ {print NR + 1; exit 0; }' "$script_src")
-  tail -n +"${payload_line}" "$script_src" | base64 -d | tar -C "${WORKDIR}" -xzf -
+  payload_line=$(awk '/^__PAYLOAD_BELOW__/ {print NR + 1; exit 0; }' "$0")
+  tail -n +"${payload_line}" "$0" | base64 -d | tar -C "${WORKDIR}" -xzf -
 
   # Move extracted payload to requested directory
   if [ -d "${WORKDIR}/plik-theme" ]; then
@@ -190,13 +166,8 @@ main() {
   }
   trap cleanup EXIT
 
-  # Resolve script source so this works when executed from a file
-  # as well as when streamed via wget|sh or curl|sh.
-  local script_src
-  script_src="$(get_script_source)"
-
-  PAYLOAD_LINE=$(awk '/^__PAYLOAD_BELOW__/ {print NR + 1; exit 0; }' "$script_src")
-  tail -n +"${PAYLOAD_LINE}" "$script_src" | base64 -d | tar -C "${WORKDIR}" -xzf -
+  PAYLOAD_LINE=$(awk '/^__PAYLOAD_BELOW__/ {print NR + 1; exit 0; }' "$0")
+  tail -n +"${PAYLOAD_LINE}" "$0" | base64 -d | tar -C "${WORKDIR}" -xzf -
 
   # Note: payload tar contains a top-level 'plik-theme/' directory.
   install -m 0644 "${WORKDIR}/plik-theme/index.html"    "${TARGET_ROOT}/index.html"
